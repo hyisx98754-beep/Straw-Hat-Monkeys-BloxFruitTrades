@@ -1,0 +1,41 @@
+name: Sync Blox Fruits item images
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "assets/images/items/**"
+      - "data/images.json"
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Download current official item artwork
+        run: node scripts/sync-vvx-images.mjs
+      - name: Save updated artwork
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/images/items data/images.json
+          if git diff --cached --quiet; then
+            echo "Artwork already up to date."
+          else
+            git commit -m "Sync Blox Fruits item artwork from Vaulted Values X"
+            git push
+          fi
