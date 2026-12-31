@@ -1,5 +1,4 @@
-// Initial discovery index. These entries must be checked against current in-game trading eligibility.
-// Values and image URLs intentionally omitted until verified sources are connected.
+// Discovery list compiled from current community trading references. Confirm eligibility in-game before marking complete.
 window.BF_CATALOG = {
   "fruits": [
     "Rocket",
@@ -10,11 +9,10 @@ window.BF_CATALOG = {
     "Smoke",
     "Spike",
     "Flame",
-    "Falcon",
-    "Eagle",
     "Ice",
     "Sand",
     "Dark",
+    "Eagle",
     "Diamond",
     "Light",
     "Rubber",
@@ -38,13 +36,14 @@ window.BF_CATALOG = {
     "Venom",
     "Control",
     "Spirit",
-    "Dragon",
-    "Leopard",
-    "Kitsune",
+    "Magnet",
     "Gas",
     "Yeti",
     "Tiger",
     "Lightning",
+    "Kitsune",
+    "Dragon (East)",
+    "Dragon (West)",
     "Creation"
   ],
   "limited": [
@@ -104,7 +103,6 @@ window.BF_CATALOG = {
     "Dark Blade",
     "Fruit Notifier",
     "Fast Boats",
-    "2x Boss Drops",
     "+1 Fruit Storage"
   ],
   "scrolls": [
