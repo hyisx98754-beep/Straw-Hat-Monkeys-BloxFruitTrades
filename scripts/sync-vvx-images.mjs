@@ -60,24 +60,35 @@ async function fetchText(url) {
 
 function extractItemLinks(html) {
   const found = new Map();
-  const patterns = [
-    /href\s*=\s*["']([^"']*\/blox-fruits\/items\/[^"']+)["']/gi,
-    /href\s*=\s*\\?["']([^"'\\]*\/blox-fruits\/items\/[^"'\\]+)\\?["']/gi
-  ];
+  for (const match of html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)) {
+    const tag = match[0];
+    const openTag = tag.slice(0, tag.indexOf(">") + 1);
+    const rawHref = getAttribute(openTag, "href");
+    if (!rawHref) continue;
 
-  for (const pattern of patterns) {
-    for (const match of html.matchAll(pattern)) {
-      const raw = decode(match[1]).replace(/\\u002f/gi, "/").replace(/\\\//g, "/");
-      try {
-        const url = new URL(raw, ORIGIN);
-        if (url.hostname !== "blox-fruits.vaultedvaluesx.com") continue;
-        const parts = url.pathname.split("/").filter(Boolean);
-        const at = parts.indexOf("items");
-        if (at < 0 || !parts[at + 1]) continue;
-        const slug = decodeURIComponent(parts[at + 1]);
-        found.set(slug, { slug, url: url.href });
-      } catch {}
-    }
+    try {
+      const url = new URL(rawHref, ORIGIN);
+      if (url.hostname !== "blox-fruits.vaultedvaluesx.com") continue;
+      const parts = url.pathname.split("/").filter(Boolean);
+      const at = parts.indexOf("items");
+      if (at < 0 || !parts[at + 1]) continue;
+
+      const slug = decodeURIComponent(parts[at + 1]);
+      const rawLabel = stripTags(tag.slice(tag.indexOf(">") + 1, tag.lastIndexOf("</a>")));
+      const label = rawLabel
+        .replace(/\s*(Limited|Gamepass|Mythical|Legendary|Rare|Uncommon|Common)\s*$/i, "")
+        .trim();
+      const validLabel = label && label.length <= 90 &&
+        !/^(image|limited|mythical|legendary|rare|uncommon|common|gamepass)$/i.test(label)
+        ? label : null;
+
+      const old = found.get(slug);
+      found.set(slug, {
+        slug,
+        url: url.href,
+        label: validLabel || old?.label || null
+      });
+    } catch {}
   }
   return [...found.values()];
 }
@@ -200,6 +211,7 @@ async function main() {
       if (!bytes.length) throw new Error("Empty image response");
       await writeFile(relativePath, bytes);
       imageMap[normalizeName(title)] = relativePath;
+      if (item.label) imageMap[normalizeName(item.label)] = relativePath;
       refreshed++;
     } catch (error) {
       failures.push(item.slug + ": " + error.message);
@@ -208,6 +220,27 @@ async function main() {
 
   if (refreshed === 0 && Object.keys(imageMap).length === 0) {
     throw new Error("No official item artworks could be downloaded. Existing catalog images were not replaced.");
+  }
+
+  const staticAliases = {
+    "dragon east": "east dragon",
+    "dragon west": "west dragon",
+    "daydream portal": "day dream portal",
+    "eclipse dragon": "eclipse",
+    "ember dragon west": "ember west dragon",
+    "empyrean kitsune": "galaxy empyrean kitsune",
+    "frostbound dragon north": "frostbound dragon",
+    "glacier eagle": "eagle glacier",
+    "hellfire gas": "hellfire",
+    "matrix eagle": "eagle matrix",
+    "parrot eagle": "parrot",
+    "rabid dog blade": "rabid dogblade",
+    "requiem eagle": "eagle requiem",
+    "vibes frame break": "vibe frame break",
+    "werewolf tiger": "werewolf"
+  };
+  for (const [alias, canonical] of Object.entries(staticAliases)) {
+    if (imageMap[canonical]) imageMap[alias] = imageMap[canonical];
   }
 
   const manifest = {
