@@ -23,13 +23,13 @@
       for(let depth=0;node && depth<8;depth++,node=node.parentElement) {
         const t=(node.textContent||"").replace(/\s+/g," ");
         if(t.length>650) break;
-        if(/Normal\s*Value/i.test(t) && (/Demand/i.test(t)||/O\/C|N\/A/i.test(t))) { candidate={node,text:t}; break; }
+        if(/Normal\s*[·•]?\s*Value/i.test(t) && (/Demand/i.test(t)||/O\/C|N\/A/i.test(t))) { candidate={node,text:t}; break; }
       }
       if(!candidate) continue;
       const t=candidate.text;
-      const normal=t.match(/Normal\s*Value\s*([\d,.]+\s*[KMB]?|O\/C|N\/A)(?:\s*[–-]\s*([\d,.]+\s*[KMB]?))?/i);
+      const normal=t.match(/Normal\s*[·•]?\s*Value\s*([\d,.]+\s*[KMB]?|O\/C|N\/A)(?:\s*[–-]\s*([\d,.]+\s*[KMB]?))?/i);
       if(!normal) continue;
-      const perm=t.match(/Permanent\s*Value\s*([\d,.]+\s*[KMB]?|O\/C|N\/A)/i);
+      const perm=t.match(/Permanent\s*[·•]?\s*Value\s*([\d,.]+\s*[KMB]?|O\/C|N\/A)/i);
       const demand=t.match(/Demand\s*(\d+)\s*\/\s*10/i);
       const categoryText=t.match(/\b(Limited|Mythical|Legendary|Rare|Uncommon|Common|Gamepass)\b/i);
       const image=candidate.node.querySelector("img");
