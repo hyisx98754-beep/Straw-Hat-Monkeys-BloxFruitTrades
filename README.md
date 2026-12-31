@@ -28,3 +28,8 @@ In the repository, open **Settings → Pages**. Select **Deploy from a branch**,
 
 ## Disclaimer
 Independent fan project. Not affiliated with Roblox, Gamer Robot Inc. or Gameful.
+
+
+## Gameful sync worker
+
+The worker/ folder contains the Cloudflare Worker snapshot service. Create a KV namespace, put its ID in worker/wrangler.toml, deploy it, and add the * * * * * cron trigger. The worker caches the official Blox Fruits value-list HTML every minute and serves the snapshot at /source. The browser-side item parser still needs to be connected and verified against current Gameful markup before live values or new items can be marked synchronized.
