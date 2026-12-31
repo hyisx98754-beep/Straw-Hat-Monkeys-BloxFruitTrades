@@ -58,7 +58,12 @@ service cloud.firestore {
         (isCaptain()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'robloxVerified', 'robloxUserId', 'avatarUrl', 'crewMember', 'captain', 'updatedAt'
-          ]))
+          ])
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['crewMember'])
+            || request.resource.data.crewMember == false
+            || resource.data.robloxVerified == true
+          ))
       );
       allow delete: if isCaptain() && uid != request.auth.uid;
     }
