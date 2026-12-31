@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+    function hasProfile(uid) {
+      return exists(userPath(uid));
+    }
+    function profile(uid) {
+      return get(userPath(uid)).data;
+    }
+    function isVerified(uid) {
+      return signedIn() && hasProfile(uid) && profile(uid).robloxVerified == true;
+    }
+    function isCaptain() {
+      return signedIn() && request.auth.uid == "SET_CAPTAIN_FIREBASE_UID_AFTER_OWNER_REGISTRATION";
+    }
+    match /usernameClaims/{username} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn()
+        && !exists(/databases/$(database)/documents/usernameClaims/$(username))
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /users/{uid} {
+      allow get, list: if signedIn();
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'username', 'usernameLower', 'robloxUsername', 'robloxUserId',
+          'robloxVerified', 'robloxVerificationStatus', 'robloxVerificationCode',
+          'crewMember', 'captain', 'avatarUrl', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 3
+        && request.resource.data.username.size() <= 20
+        && request.resource.data.usernameLower is string
+        && request.resource.data.robloxVerified == false
+        && request.resource.data.crewMember == false
+        && request.resource.data.captain == false;
+      allow update: if signedIn() && (
+        (request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'robloxUsername', 'robloxVerificationCode', 'robloxVerificationStatus', 'updatedAt'
+          ])
+          && request.resource.data.robloxVerified == resource.data.robloxVerified
+          && request.resource.data.crewMember == resource.data.crewMember
+          && request.resource.data.captain == resource.data.captain
+          && request.resource.data.robloxVerificationStatus in ['not_started', 'pending'])
+        ||
+        (isCaptain()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'robloxVerified', 'robloxUserId', 'avatarUrl', 'crewMember', 'updatedAt'
+          ]))
+      );
+      allow delete: if isCaptain() && uid != request.auth.uid;
+    }
+    match /messages/{messageId} {
+      allow read: if isVerified(request.auth.uid);
+      allow create: if isVerified(request.auth.uid)
+        && request.resource.data.keys().hasOnly([
+          'uid', 'username', 'robloxUserId', 'crewMember', 'captain', 'text', 'createdAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.username == profile(request.auth.uid).username
+        && request.resource.data.crewMember == profile(request.auth.uid).crewMember
+        && request.resource.data.captain == profile(request.auth.uid).captain
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 800;
+      allow update, delete: if false;
+    }
+    match /trades/{tradeId} {
+      allow read: if isVerified(request.auth.uid);
+      allow create: if isVerified(request.auth.uid)
+        && request.resource.data.keys().hasOnly([
+          'creatorUid', 'creatorUsername', 'creatorRobloxUserId', 'creatorCrew',
+          'creatorCaptain', 'offering', 'wanting', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.creatorUid == request.auth.uid
+        && request.resource.data.creatorUsername == profile(request.auth.uid).username
+        && request.resource.data.creatorCrew == profile(request.auth.uid).crewMember
+        && request.resource.data.creatorCaptain == profile(request.auth.uid).captain
+        && request.resource.data.offering is string
+        && request.resource.data.offering.size() > 0
+        && request.resource.data.offering.size() <= 220
+        && request.resource.data.wanting is string
+        && request.resource.data.wanting.size() > 0
+        && request.resource.data.wanting.size() <= 220
+        && request.resource.data.notes.size() <= 500
+        && request.resource.data.status == 'open';
+      allow update: if isVerified(request.auth.uid)
+        && resource.data.creatorUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in ['open', 'closed'];
+      allow delete: if isVerified(request.auth.uid) && resource.data.creatorUid == request.auth.uid;
+    }
+    match /tradeOffers/{offerId} {
+      allow read: if isVerified(request.auth.uid)
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isVerified(request.auth.uid)
+        && request.resource.data.keys().hasOnly([
+          'tradeId', 'fromUid', 'fromUsername', 'toUid', 'toUsername',
+          'offerText', 'message', 'status', 'parentOfferId', 'createdAt'
+        ])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.fromUsername == profile(request.auth.uid).username
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.offerText is string
+        && request.resource.data.offerText.size() > 0
+        && request.resource.data.offerText.size() <= 220
+        && request.resource.data.message.size() <= 400
+        && request.resource.data.status == 'pending'
+        && exists(/databases/$(database)/documents/trades/$(request.resource.data.tradeId))
+        && get(/databases/$(database)/documents/trades/$(request.resource.data.tradeId)).data.status == 'open';
+      allow update: if isVerified(request.auth.uid)
+        && resource.data.toUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in ['accepted', 'declined', 'countered'];
+      allow delete: if false;
+    }
+  }
+}
