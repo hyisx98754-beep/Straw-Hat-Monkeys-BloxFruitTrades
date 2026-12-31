@@ -17,10 +17,10 @@
     "Blizzard":5000000,"Phoenix":2750000,"Sound":2500000,"Creation":2000000,"Spider":1500000
   };
   const permanentValues={"Dragon (West)":7470000000};
-  const images={"Dragon (West)":"https://bloxfruitsvalues.com/media/bb/bbe7a328bff2ff55843ded780eb26b8a.webp?format=webp&v=unmarked-v1&w=512"};
+  const images={"Dragon (West)":"https://bloxfruitsvalues.com/media/bb/bbe7a328bff2ff55843ded780eb26b8a.webp?format=webp&v=unmarked-v1&w=512","Dragon (East)":"https://bloxfruitsvalues.com/media/c8/c8bf0f9c4b5577d113bbffe22dab99b3.webp?format=webp&v=unmarked-v1&w=512","Kitsune":"https://bloxfruitsvalues.com/media/47/474717ad37134c9724d1efd6db013685.webp?format=webp&v=unmarked-v1&w=512","Magnet":"https://bloxfruitsvalues.com/media/60/60bcd8a13e511041f478d0902fcd17f7.webp?format=webp&v=unmarked-v1&w=512"};
   const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+"B":n>=1e6?(n/1e6).toFixed(2)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":String(n);
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const getValue=(name,form="regular")=>(form==="permanent"?permanentValues[name]:regularValues[name])??null;
+  const getValue=(name,form="regular")=>(form==="permanent"?permanentValues[name]:regularValues[name])??null;const itemForm=x=>x.category==="Fruits"?state.form:"regular";
   function go(id){
     document.querySelectorAll(".page").forEach(p=>p.classList.toggle("hidden",p.id!==id));
     document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
@@ -44,12 +44,12 @@
     const visible=items.filter(x=>(state.category==="All"||x.category===state.category)&&x.name.toLowerCase().includes(state.query));
     $("#count").textContent=visible.length+" items";
     $("#items").innerHTML=visible.map((x,i)=>{
-      const value=getValue(x.name,state.form),src=images[x.name];
+      const form=itemForm(x),value=getValue(x.name,form),src=images[x.name];
       const art=src?'<img loading="lazy" src="'+src+'" alt="'+esc(x.name)+'" onerror="this.parentElement.innerHTML=\'<span class=&quot;art-fallback&quot;>✦</span>\'">':'<span class="art-fallback">✦</span>';
       return '<article class="item" style="animation:enter .3s '+Math.min(i,10)*.02+'s both"><div class="item-top"><div class="item-icon art">'+art+'</div><span class="tag">'+esc(x.kind)+'</span></div><h3>'+esc(x.name)+'</h3><div class="item-foot"><span>'+(state.form==="regular"?"Regular":"Permanent")+'</span><span class="value">'+(value===null?"Not verified":fmt(value))+'</span></div><div class="item-actions"><button data-add="mine" data-name="'+esc(x.name)+'">+ My offer</button><button data-add="theirs" data-name="'+esc(x.name)+'">+ Their offer</button></div></article>';
     }).join("")||'<div class="empty">No items match your search.</div>';
     $("#items").querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>{
-      (b.dataset.add==="mine"?state.mine:state.theirs).push({name:b.dataset.name,form:state.form});
+      (b.dataset.add==="mine"?state.mine:state.theirs).push({name:b.dataset.name,form:b.dataset.form||"regular"});
       go("analyzer");
     }));
   }
@@ -76,9 +76,9 @@
   const search=$("#calc-search"),suggest=$("#calc-suggestions");
   search?.addEventListener("input",()=>{
     const q=search.value.toLowerCase();
-    suggest.innerHTML=items.filter(x=>x.name.toLowerCase().includes(q)).slice(0,10).map(x=>'<button data-pick="'+esc(x.name)+'">'+esc(x.name)+' <span>'+(getValue(x.name,state.form)===null?"Not verified":fmt(getValue(x.name,state.form)))+'</span></button>').join("");
+    suggest.innerHTML=items.filter(x=>x.name.toLowerCase().includes(q)).slice(0,10).map(x=>'<button data-pick="'+esc(x.name)+'">'+esc(x.name)+' <span>'+(getValue(x.name,x.category==="Fruits"?state.form:"regular")===null?"Not verified":fmt(getValue(x.name,x.category==="Fruits"?state.form:"regular")))+'</span></button>').join("");
     suggest.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>{
-      ( ($("#add-side").value==="mine")?state.mine:state.theirs).push({name:b.dataset.pick,form:state.form});
+      ( ($("#add-side").value==="mine")?state.mine:state.theirs).push({name:b.dataset.pick,form:(items.find(x=>x.name===b.dataset.pick)?.category==="Fruits"?state.form:"regular")});
       search.value="";suggest.innerHTML="";renderCalc();
     }));
   });
