@@ -231,7 +231,17 @@
   });
   async function load(){
     const status=$("#sync-status"),last=$("#last-check");
+    let imageItems = {};
     if(status)status.textContent="CONNECTING";
+    try {
+      const imageRes = await fetch("data/images.json?reload="+Date.now(), { cache:"no-store" });
+      if(imageRes.ok) {
+        const imageManifest = await imageRes.json();
+        imageItems = imageManifest.items || {};
+      }
+    } catch (imageError) {
+      console.warn("BloxFruitTrades image manifest:", imageError);
+    }
     try {
       const [sourceRes,metaRes]=await Promise.all([
         fetch(API+"/api/source",{cache:"no-store"}),
@@ -246,7 +256,11 @@
         const parsedCategory = x.category==="Gamepass" ? "Gamepasses" :
           x.category==="Limited" ? "Skins" :
           ["Mythical","Legendary","Rare","Uncommon","Common"].includes(x.category) ? "Fruits" : "Other";
-        return { ...x, category: known || parsedCategory };
+        return {
+          ...x,
+          category: known || parsedCategory,
+          image: imageItems[normalizeName(x.name)] || x.image || null
+        };
       });
       const meta=metaRes.ok?await metaRes.json():null;
       if(status)status.textContent="LIVE · "+items.length+" ITEMS";
@@ -258,6 +272,10 @@
       if(status)status.textContent="SYNC ERROR";
       if(last)last.textContent=err.message;
       if(!items.length) items=fallbackCatalog();
+      items = items.map(x => ({
+        ...x,
+        image: imageItems[normalizeName(x.name)] || x.image || null
+      }));
       renderCatalog();renderCalc();
       console.error("BloxFruitTrades sync:",err);
     }
