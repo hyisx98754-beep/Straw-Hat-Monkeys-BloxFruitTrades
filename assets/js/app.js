@@ -39,9 +39,10 @@
       try {
         const url = new URL(raw, sourceBase + "/value-list");
         if (!/^https?:$/.test(url.protocol)) return;
-        const itemCdn = url.hostname === "cdn.vaultedvaluesx.com" && /\/items\//i.test(url.pathname);
+        const officialItemImage = url.hostname === "cdn.vaultedvaluesx.com" && /\/items\//i.test(url.pathname);
+        if (!officialItemImage) return;
         const webp = /\.webp(?:$|\?)/i.test(url.href);
-        candidates.push({ url: url.href, score: priority + (itemCdn ? 1000 : 0) + (webp ? 100 : 0) });
+        candidates.push({ url: url.href, score: priority + (webp ? 100 : 0) });
       } catch (_) {}
     }
 
@@ -57,23 +58,31 @@
 
     for (const root of roots) {
       const elements = [];
-      if (root.matches?.("img,source")) elements.push(root);
-      elements.push(...root.querySelectorAll("img,source"));
+      if (root.matches?.("a[href],img,source,[data-src],[data-image],[data-img],[data-background],[data-bg]")) elements.push(root);
+      elements.push(...root.querySelectorAll(
+        'a[href],img,source,[data-src],[data-lazy-src],[data-original],[data-image],[data-img],[data-url],[data-background],[data-bg],[style*="background"]'
+      ));
+
       for (const el of elements) {
         if (seen.has(el)) continue;
         seen.add(el);
-        for (const attr of ["data-src", "data-lazy-src", "data-original", "data-image", "data-img", "data-url", "src"]) {
-          add(el.getAttribute(attr), attr === "src" ? 1 : 10);
+
+        // Some VVX cards link the artwork directly instead of exposing it as img.src.
+        if (el.matches?.("a[href]")) add(el.getAttribute("href"), 30);
+
+        for (const attr of [
+          "data-src", "data-lazy-src", "data-original", "data-image",
+          "data-img", "data-url", "data-background", "data-bg", "src"
+        ]) {
+          add(el.getAttribute(attr), attr === "src" ? 2 : 12);
         }
+
         addSrcset(el.getAttribute("data-srcset"));
         addSrcset(el.getAttribute("srcset"));
+
         const style = el.getAttribute("style") || "";
-        for (const match of style.matchAll(/url\((['"]?)(.*?)\1\)/gi)) add(match[2], 5);
+        for (const match of style.matchAll(/url\((['"]?)(.*?)\1\)/gi)) add(match[2], 8);
       }
-      const bg = root.getAttribute?.("data-background") || root.getAttribute?.("data-bg");
-      add(bg, 3);
-      const rootStyle = root.getAttribute?.("style") || "";
-      for (const match of rootStyle.matchAll(/url\((['"]?)(.*?)\1\)/gi)) add(match[2], 2);
     }
 
     candidates.sort((a, b) => b.score - a.score);
