@@ -29,59 +29,78 @@
   }
   function extractItemImage(anchor, card, sourceBase) {
     const candidates = [];
-    const roots = [anchor, card].filter(Boolean);
-    const seen = new Set();
+    const visited = new Set();
+    const itemName = (anchor.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
 
-    function add(value, priority = 0) {
+    function add(value, priority = 0, depth = 0, label = "") {
       if (!value) return;
       const raw = String(value).trim().replace(/^["']|["']$/g, "");
       if (!raw || /^(data:|blob:|javascript:|about:)/i.test(raw)) return;
       try {
         const url = new URL(raw, sourceBase + "/value-list");
         if (!/^https?:$/.test(url.protocol)) return;
-        const officialItemImage = url.hostname === "cdn.vaultedvaluesx.com" && /\/items\//i.test(url.pathname);
-        if (!officialItemImage) return;
+
+        const officialCdn = url.hostname === "cdn.vaultedvaluesx.com" && /\/items\//i.test(url.pathname);
+        const legacyOfficial = url.hostname === "static.wixstatic.com" && /\/media\//i.test(url.pathname);
+        if (!officialCdn && !legacyOfficial) return;
+
         const webp = /\.webp(?:$|\?)/i.test(url.href);
-        candidates.push({ url: url.href, score: priority + (webp ? 100 : 0) });
+        const labelMatch = label && itemName && label.toLowerCase().includes(itemName);
+        const score = (officialCdn ? 10000 : 1000) + (webp ? 100 : 0) +
+          (labelMatch ? 500 : 0) + priority - depth * 40;
+        candidates.push({ url: url.href, score });
       } catch (_) {}
     }
 
-    function addSrcset(value) {
+    function addSrcset(value, depth) {
       if (!value) return;
       for (const part of String(value).split(",")) {
         const pieces = part.trim().split(/\s+/);
         const descriptor = pieces[1] || "";
         const size = Number((descriptor.match(/^(\d+(?:\.\d+)?)(w|x)$/i) || [])[1] || 0);
-        add(pieces[0], Math.min(size, 2000) / 10);
+        add(pieces[0], Math.min(size, 2000) / 10, depth);
       }
     }
 
-    for (const root of roots) {
+    let node = anchor;
+    for (let depth = 0; node && depth < 9; depth++, node = node.parentElement) {
+      if (visited.has(node)) continue;
+      visited.add(node);
+
+      const text = (node.textContent || "").replace(/\s+/g, " ");
+      if (depth > 2 && text.length > 900) break;
+
       const elements = [];
-      if (root.matches?.("a[href],img,source,[data-src],[data-image],[data-img],[data-background],[data-bg]")) elements.push(root);
-      elements.push(...root.querySelectorAll(
+      if (node.matches?.('a[href],img,source,[style*="background"],[data-src],[data-image],[data-img],[data-background],[data-bg]')) {
+        elements.push(node);
+      }
+      elements.push(...node.querySelectorAll(
         'a[href],img,source,[data-src],[data-lazy-src],[data-original],[data-image],[data-img],[data-url],[data-background],[data-bg],[style*="background"]'
       ));
 
       for (const el of elements) {
-        if (seen.has(el)) continue;
-        seen.add(el);
-
-        // Some VVX cards link the artwork directly instead of exposing it as img.src.
-        if (el.matches?.("a[href]")) add(el.getAttribute("href"), 30);
+        const alt = el.getAttribute("alt") || el.getAttribute("title") || "";
+        const priority = el.matches?.("img,source") ? 20 : 0;
 
         for (const attr of [
-          "data-src", "data-lazy-src", "data-original", "data-image",
-          "data-img", "data-url", "data-background", "data-bg", "src"
+          "data-src","data-lazy-src","data-original","data-image","data-img",
+          "data-url","data-background","data-bg","src"
         ]) {
-          add(el.getAttribute(attr), attr === "src" ? 2 : 12);
+          add(el.getAttribute(attr), priority + (attr === "src" ? 2 : 12), depth, alt);
         }
 
-        addSrcset(el.getAttribute("data-srcset"));
-        addSrcset(el.getAttribute("srcset"));
+        addSrcset(el.getAttribute("data-srcset"), depth);
+        addSrcset(el.getAttribute("srcset"), depth);
 
         const style = el.getAttribute("style") || "";
-        for (const match of style.matchAll(/url\((['"]?)(.*?)\1\)/gi)) add(match[2], 8);
+        for (const match of style.matchAll(/url\((['"]?)(.*?)\1\)/gi)) {
+          add(match[2], priority + 8, depth, alt);
+        }
+      }
+
+      if (depth >= 1 && /Normal\s*[·•]?\s*Value/i.test(text) &&
+          (/Demand/i.test(text) || /O\/C|N\/A/i.test(text)) && text.length <= 900) {
+        if (candidates.length) break;
       }
     }
 
