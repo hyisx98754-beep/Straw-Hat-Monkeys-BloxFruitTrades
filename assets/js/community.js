@@ -11,6 +11,7 @@
   };
 
   const CAPTAIN_UID = "SET_CAPTAIN_FIREBASE_UID_AFTER_OWNER_REGISTRATION";
+  if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   const $ = (selector) => document.querySelector(selector);
   const authModal = $("#account-modal");
   const authContent = $("#account-modal-content");
@@ -364,18 +365,15 @@
     if (!gate || !input || !button) return;
     const allowed = isVerified();
     gate.classList.toggle("hidden", allowed);
-    input.disabled = !allowed;
-    button.disabled = !allowed;
-    input.placeholder = allowed ? "Write a message…" : "Link and verify Roblox to write…";
+    input.disabled = false;
+    input.readOnly = !allowed;
+    button.disabled = false;
+    input.placeholder = allowed ? "Write a message…" : "Click here to link Roblox before writing…";
     $("#chat-status").textContent = allowed ? "VERIFIED MEMBERS CAN CHAT" : "LINK ROBLOX TO WRITE";
   }
   function startChat() {
     if (chatUnsubscribe) chatUnsubscribe();
     renderChatGate();
-    if (!isVerified()) {
-      $("#chat-messages").innerHTML = '<div class="empty">Chat messages are available after Roblox verification.</div>';
-      return;
-    }
     chatUnsubscribe = db.collection("messages").orderBy("createdAt", "desc").limit(80).onSnapshot(function (snapshot) {
       const messages = snapshot.docs.slice().reverse().map(function (doc) { return Object.assign({id:doc.id}, doc.data()); });
       currentChatMessages = messages;
@@ -617,6 +615,7 @@
       updateAccountButton();
       renderChatGate();
       renderTradesGate();
+      startChat();
       return;
     }
     const snap = await db.collection("users").doc(currentUser.uid).get();
