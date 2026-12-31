@@ -48,12 +48,12 @@ service cloud.firestore {
       allow update: if signedIn() && (
         (request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'robloxUsername', 'robloxVerificationCode', 'robloxVerificationStatus', 'updatedAt'
+            'robloxUsername', 'robloxUserId', 'robloxVerificationCode', 'robloxVerificationStatus', 'updatedAt'
           ])
           && request.resource.data.robloxVerified == resource.data.robloxVerified
           && request.resource.data.crewMember == resource.data.crewMember
           && request.resource.data.captain == resource.data.captain
-          && request.resource.data.robloxVerificationStatus in ['not_started', 'pending'])
+          && request.resource.data.robloxVerificationStatus in ['not_started', 'pending', 'checked_pending_approval'])
         ||
         (isCaptain()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
