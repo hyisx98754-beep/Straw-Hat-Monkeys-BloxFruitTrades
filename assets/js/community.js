@@ -11,6 +11,7 @@
   };
 
   const CAPTAIN_UID = "SET_CAPTAIN_FIREBASE_UID_AFTER_OWNER_REGISTRATION";
+  const ROBLOX_VERIFY_URL = "https://strawhatmonkeys-roblox-check.hyisx98754.workers.dev/verify";
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   const $ = (selector) => document.querySelector(selector);
   const authModal = $("#account-modal");
@@ -140,9 +141,11 @@
     }
     const status = profile.robloxVerified === true
       ? '<div class="modal-status success">Roblox account verified. Chat and trades are unlocked.</div>'
-      : profile.robloxVerificationStatus === "pending"
-        ? '<div class="modal-status pending">Verification request saved. The public profile still needs to be checked before chat and trades are unlocked.</div>'
-        : '<div class="modal-status">Add the code below to the About/description of your public Roblox profile, then submit your Roblox username.</div>';
+      : profile.robloxVerificationStatus === "checked_pending_approval"
+        ? '<div class="modal-status success">The Roblox server found your code in the public profile description. Waiting for captain approval.</div>'
+        : profile.robloxVerificationStatus === "pending"
+          ? '<div class="modal-status pending">Verification request saved. Checking the public Roblox description is next.</div>'
+          : '<div class="modal-status">Add the code below to the About/description of your public Roblox profile, then submit your Roblox username.</div>';
     authContent.innerHTML =
       '<div class="modal-kicker">Step 2 of 2</div><h2 id="account-modal-title">Connect Roblox</h2>' +
       '<p class="modal-intro">Your Roblox password is never requested. This code is only a temporary proof that you control the profile.</p>' +
@@ -154,7 +157,7 @@
       '<button class="primary" type="submit">' + (profile.robloxVerificationStatus === "pending" ? "Update verification request" : "I added the code — submit") + '</button></form>' +
       status +
       '<a class="text-action" href="https://www.roblox.com/my/account#!/info" target="_blank" rel="noopener">Open Roblox profile settings ↗</a>' +
-      (profile.robloxVerified ? '' : '<div class="modal-note">Important: this page does not mark an account verified just because a code was entered. A trusted verification check or captain approval is still required.</div>') +
+      (profile.robloxVerified ? '' : '<div class="modal-note">The verification button contacts our Cloudflare Worker, which reads the public Roblox profile and checks for this exact code. Other users still need captain approval before chat and trades unlock.</div>') +
       '<button id="account-back" class="text-action" type="button">Back to account</button>';
     $("#copy-code").addEventListener("click", function () {
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code);
@@ -165,22 +168,49 @@
   }
   async function submitRobloxRequest(event) {
     event.preventDefault();
-    const robloxName = $("#roblox-username").value.trim();
-    if (!robloxName) return;
+    const robloxName = $("#roblox-username").value.trim().replace(/^@/, "");
+    const code = profile && profile.robloxVerificationCode;
+    if (!robloxName || !code) return;
+    const submit = $("#roblox-form button[type=submit]");
+    if (submit) { submit.disabled = true; submit.textContent = "Reading Roblox description…"; }
     try {
-      await db.collection("users").doc(currentUser.uid).update({
-        robloxUsername: robloxName,
-        robloxVerificationStatus: "pending",
-        updatedAt: serverTime()
+      const check = await fetch(ROBLOX_VERIFY_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: robloxName, code: code })
       });
-      profile.robloxUsername = robloxName;
-      profile.robloxVerificationStatus = "pending";
-      await renderRobloxStep();
+      const result = await check.json().catch(() => ({}));
+      if (!check.ok) throw new Error(result.error || "Roblox verification service is unavailable.");
+      if (result.verified !== true || !result.userId) {
+        throw new Error(result.message || "The code was not found in the public Roblox description.");
+      }
+      const ownerAccount = String(result.username || robloxName).toLowerCase() === "bloxjdyt";
+      const update = {
+        robloxUsername: result.username || robloxName,
+        robloxUserId: String(result.userId),
+        robloxVerificationStatus: "checked_pending_approval",
+        updatedAt: serverTime()
+      };
+      if (isCaptain() && ownerAccount) {
+        update.robloxVerified = true;
+        update.captain = true;
+        update.crewMember = false;
+        update.avatarUrl = avatarUrl({robloxUserId: result.userId});
+      }
+      await db.collection("users").doc(currentUser.uid).update(update);
+      Object.assign(profile, update, { robloxVerificationCode: code });
+      renderChatGate();
+      renderTradesGate();
+      if (update.robloxVerified) {
+        renderAccount();
+      } else {
+        await renderRobloxStep();
+      }
     } catch (error) {
-      renderRobloxStep();
+      await renderRobloxStep();
       const note = document.createElement("div");
       note.className = "modal-error";
-      note.textContent = "Could not save request: " + error.message;
+      note.textContent = error.message || "Could not verify Roblox profile.";
       authContent.appendChild(note);
     }
   }
@@ -278,12 +308,17 @@
       '<div class="modal-kicker">Your account</div><h2 id="account-modal-title">@' + esc(profile.username) + '</h2>' +
       '<div class="account-summary">' + avatarHtml(profile, "") + '<div><strong>' + esc(profile.username) + '</strong><small>' +
       esc(profile.robloxUsername ? "Roblox: @" + profile.robloxUsername : "Roblox not linked") + '</small><div style="margin-top:6px">' + verifiedText + ' ' + crewText + '</div></div></div>' +
+      '<div class="modal-note">Firebase account ID (used for the one-time captain setup):<br><code style="overflow-wrap:anywhere">' + esc(currentUser.uid) + '</code><button id="copy-firebase-uid" class="text-action" type="button">Copy account ID</button></div>' +
       '<div class="modal-status ' + (profile.robloxVerified ? "success" : "pending") + '">' +
       (profile.robloxVerified ? "Your account can use chat and trades." : "Chat and trades stay locked until Roblox verification is confirmed.") + '</div>' +
       '<div class="community-form"><button id="continue-roblox" class="primary" type="button">Roblox verification</button>' +
       (isCaptain() ? '<div class="admin-section"><h3>Captain control panel</h3><p class="modal-intro">Only the captain can verify Roblox requests and add or remove crew members. There are no officer ranks.</p><div id="admin-pending">Loading requests…</div><div id="admin-crew"></div><label>Find website username<input id="admin-search-user" placeholder="Username"></label><button id="admin-search-button" class="secondary" type="button">Search user</button><div id="admin-search-result"></div></div>' : '') +
       '<button id="sign-out" class="secondary" type="button">Sign out</button></div>';
     $("#continue-roblox").addEventListener("click", renderRobloxStep);
+    $("#copy-firebase-uid").addEventListener("click", function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(currentUser.uid);
+      $("#copy-firebase-uid").textContent = "Copied";
+    });
     $("#sign-out").addEventListener("click", async function () { await auth.signOut(); hideModal(); });
     if (isCaptain()) loadCaptainPanel();
   }
@@ -292,11 +327,11 @@
     const crewHost = $("#admin-crew");
     if (!pendingHost || !crewHost) return;
     try {
-      const pending = await db.collection("users").where("robloxVerificationStatus", "==", "pending").limit(30).get();
+      const pending = await db.collection("users").where("robloxVerificationStatus", "in", ["pending", "checked_pending_approval"]).limit(30).get();
       pendingHost.innerHTML = '<h4>Pending Roblox verification</h4>' +
         (pending.empty ? '<p class="modal-note">No pending requests.</p>' : pending.docs.map(function (doc) {
           const u = doc.data();
-          return '<div class="admin-user"><span><b>@' + esc(u.username) + '</b><br><small>Roblox: @' + esc(u.robloxUsername || "not entered") + ' · ' + esc(u.robloxVerificationCode || "") + '</small></span><button data-admin-verify="' + doc.id + '">Approve Roblox</button></div>';
+          return '<div class="admin-user"><span><b>@' + esc(u.username) + '</b><br><small>Roblox: @' + esc(u.robloxUsername || "not entered") + ' · ' + esc(u.robloxVerificationStatus === "checked_pending_approval" ? "DESCRIPTION CODE FOUND" : u.robloxVerificationCode || "") + '</small></span><button data-admin-verify="' + doc.id + '">Approve Roblox</button></div>';
         }).join(""));
       pendingHost.querySelectorAll("[data-admin-verify]").forEach(function (button) {
         button.addEventListener("click", function () { approveRoblox(button.dataset.adminVerify); });
@@ -318,7 +353,16 @@
   async function approveRoblox(uid) {
     if (!isCaptain()) return;
     if (!confirm("Approve this Roblox profile after checking that the code appears in its public description?")) return;
-    await db.collection("users").doc(uid).update({ robloxVerified: true, updatedAt: serverTime() });
+    const target = await db.collection("users").doc(uid).get();
+    if (!target.exists) return;
+    const data = target.data();
+    const isOwner = String(data.robloxUsername || "").toLowerCase() === "bloxjdyt";
+    await db.collection("users").doc(uid).update({
+      robloxVerified: true,
+      captain: isOwner,
+      crewMember: isOwner ? false : data.crewMember === true,
+      updatedAt: serverTime()
+    });
     await loadCaptainPanel();
   }
   async function setCrewMember(uid, enabled) {
