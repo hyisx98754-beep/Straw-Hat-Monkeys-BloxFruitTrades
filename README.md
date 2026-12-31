@@ -25,12 +25,3 @@ If the source changes its HTML structure, the browser parser may need an update.
 
 ## Disclaimer
 Independent fan project. Not affiliated with Roblox, Gamer Robot Inc., or Vaulted Values X.
-
-## Registration and account identity
-
-When the registration form is implemented:
-- Ask for a public username separately from the user's email address.
-- The email is used internally by Firebase Authentication and must be a real, valid email address the user can access.
-- Do **not** require the email to end in `@gmail.com`: Firebase Email/Password Authentication accepts valid email addresses from other providers too.
-- Never display the user's email as their public username.
-- A user may browse without Roblox verification, but chat and trade actions require a Roblox account linked and verified to that signed-in account.
