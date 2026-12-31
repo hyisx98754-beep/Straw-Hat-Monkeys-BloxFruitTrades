@@ -13,36 +13,73 @@
     return Number(m[1])*({K:1e3,M:1e6,B:1e9}[String(m[2]||"").toUpperCase()]||1);
   }
   function parseSource(html) {
-    const doc=new DOMParser().parseFromString(html,"text/html");
-    const found=new Map();
-    const anchors=[...doc.querySelectorAll("a")];
-    for(const a of anchors) {
-      const name=(a.textContent||"").replace(/\s+/g," ").trim();
-      if(!name || name.length>65 || /^(image|limited|mythical|legendary|rare|uncommon|common|gamepass)$/i.test(name)) continue;
-      let node=a, candidate=null;
-      for(let depth=0;node && depth<8;depth++,node=node.parentElement) {
-        const t=(node.textContent||"").replace(/\s+/g," ");
-        if(t.length>650) break;
-        if(/Normal\s*[·•]?\s*Value/i.test(t) && (/Demand/i.test(t)||/O\/C|N\/A/i.test(t))) { candidate={node,text:t}; break; }
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const found = new Map();
+    const sourceBase = "https://blox-fruits.vaultedvaluesx.com";
+    const anchors = [...doc.querySelectorAll("a")];
+
+    for (const a of anchors) {
+      const rawName = (a.textContent || "").replace(/\\s+/g, " ").trim();
+      if (!rawName || rawName.length > 90) continue;
+
+      // The source appends its category label directly to some item links:
+      // e.g. "EclipseLimited" and "Fruit NotifierGamepass".
+      const suffix = rawName.match(/\\s*(Limited|Gamepass|Mythical|Legendary|Rare|Uncommon|Common)\\s*$/i);
+      const name = suffix ? rawName.slice(0, suffix.index).trim() : rawName;
+      if (!name || /^(image|limited|mythical|legendary|rare|uncommon|common|gamepass)$/i.test(name)) continue;
+
+      let node = a, candidate = null;
+      for (let depth = 0; node && depth < 8; depth++, node = node.parentElement) {
+        const t = (node.textContent || "").replace(/\\s+/g, " ");
+        if (t.length > 650) break;
+        if (/Normal\\s*[·•]?\\s*Value/i.test(t) && (/Demand/i.test(t) || /O\\/C|N\\/A/i.test(t))) {
+          candidate = { node, text: t };
+          break;
+        }
       }
-      if(!candidate) continue;
-      const t=candidate.text;
-      const normal=t.match(/Normal\s*[·•]?\s*Value\s*([\d,.]+\s*[KMB]?|O\/C|N\/A)(?:\s*[–-]\s*([\d,.]+\s*[KMB]?))?/i);
-      if(!normal) continue;
-      const perm=t.match(/Permanent\s*[·•]?\s*Value\s*([\d,.]+\s*[KMB]?|O\/C|N\/A)/i);
-      const demand=t.match(/Demand\s*(\d+)\s*\/\s*10/i);
-      const categoryText=t.match(/\b(Limited|Mythical|Legendary|Rare|Uncommon|Common|Gamepass)\b/i);
-      const image=candidate.node.querySelector("img");
-      const record={
+      if (!candidate) continue;
+
+      const t = candidate.text;
+      const normal = t.match(/Normal\\s*[·•]?\\s*Value\\s*([\\d,.]+\\s*[KMB]?|O\\/C|N\\/A)(?:\\s*[–-]\\s*([\\d,.]+\\s*[KMB]?))?/i);
+      if (!normal) continue;
+      const perm = t.match(/Permanent\\s*[·•]?\\s*Value\\s*([\\d,.]+\\s*[KMB]?|O\\/C|N\\/A)/i);
+      const demand = t.match(/Demand\\s*(\\d+)\\s*\\/\\s*10/i);
+
+      // Gamepass must be checked before "Mythical"/"Legendary":
+      // those words are part of the names "Mythical Scrolls" and "Legendary Scrolls".
+      const categoryText = suffix?.[1] ||
+        ( /\\bGamepass\\b/i.test(t) ? "Gamepass" :
+          /\\bLimited\\b/i.test(t) ? "Limited" :
+          (t.match(/\\b(Mythical|Legendary|Rare|Uncommon|Common)\\b/i) || [])[1] || "Other" );
+
+      const img = candidate.node.querySelector("img");
+      let image = null;
+      if (img) {
+        let raw = img.getAttribute("data-src") ||
+          img.getAttribute("data-lazy-src") ||
+          img.getAttribute("data-original") ||
+          img.getAttribute("src");
+        if (!raw) {
+          const srcset = img.getAttribute("data-srcset") || img.getAttribute("srcset");
+          if (srcset) raw = srcset.split(",")[0].trim().split(/\\s+/)[0];
+        }
+        if (raw && !/^data:/i.test(raw)) {
+          try { image = new URL(raw, sourceBase + "/value-list").href; } catch (_) {}
+        }
+      }
+
+      const record = {
         name,
-        category:categoryText ? categoryText[1] : "Other",
-        regular:numberValue(normal[1]),
-        regularMax:normal[2] ? numberValue(normal[2]) : null,
-        permanent:perm ? numberValue(perm[1]) : null,
-        demand:demand ? Number(demand[1]) : null,
-        image:image ? (image.currentSrc||image.src||image.getAttribute("src")) : null
+        category: categoryText,
+        regular: numberValue(normal[1]),
+        regularMax: normal[2] ? numberValue(normal[2]) : null,
+        permanent: perm ? numberValue(perm[1]) : null,
+        demand: demand ? Number(demand[1]) : null,
+        image
       };
-      if(!found.has(name) || (record.regular!==null && found.get(name).regular===null)) found.set(name,record);
+      if (!found.has(name) || (record.regular !== null && found.get(name).regular === null)) {
+        found.set(name, record);
+      }
     }
     return [...found.values()];
   }
@@ -122,7 +159,7 @@
       const html=await sourceRes.text();
       const parsed=parseSource(html);
       if(parsed.length<20)throw new Error("Only "+parsed.length+" items parsed; refusing to replace catalogue with incomplete data.");
-      items=parsed.map(x=>({...x,category:x.category==="Gamepass"?"Gamepasses":x.category==="Limited"?"Skins":["Mythical","Legendary","Rare","Uncommon","Common"].includes(x.category)?"Fruits":x.category}));
+      items=parsed.map(x=>({...x,category:x.category==="Gamepass"?"Gamepasses":x.category==="Limited"?"Skins":["Mythical","Legendary","Rare","Uncommon","Common"].includes(x.category)?"Fruits":"Other"}));
       const meta=metaRes.ok?await metaRes.json():null;
       if(status)status.textContent="LIVE · "+items.length+" ITEMS";
       if(last)last.textContent=meta?.meta?.updatedAt?new Date(meta.meta.updatedAt).toLocaleString():"Source downloaded";
