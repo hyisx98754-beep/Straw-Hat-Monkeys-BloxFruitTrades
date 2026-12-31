@@ -433,7 +433,7 @@
   function renderTradeList() {
     const host = $("#trade-list");
     if (!host) return;
-    host.innerHTML = currentTrades.map(function (trade) {
+    host.innerHTML = currentTrades.filter(function (trade) { return trade.status === "open"; }).map(function (trade) {
       const owner = {username:trade.creatorUsername,robloxUserId:trade.creatorRobloxUserId,crewMember:trade.creatorCrew,captain:trade.creatorCaptain};
       return '<article class="trade-card"><div class="trade-card-head"><div class="trade-owner">' + avatarHtml(owner, "") +
         '<div><strong>' + esc(trade.creatorUsername) + '</strong><div class="chat-meta">' +
@@ -573,7 +573,16 @@
   }
   async function respondToOffer(offerId, status) {
     if (!gateAction()) return;
+    const offerDoc = await db.collection("tradeOffers").doc(offerId).get();
+    const offerData = offerDoc.data();
     await db.collection("tradeOffers").doc(offerId).update({ status: status, updatedAt: serverTime() });
+    if (status === "accepted" && offerData && offerData.tradeId) {
+      const tradeRef = db.collection("trades").doc(offerData.tradeId);
+      const tradeDoc = await tradeRef.get();
+      if (tradeDoc.exists && tradeDoc.data().creatorUid === currentUser.uid) {
+        await tradeRef.update({status:"closed",updatedAt:serverTime()});
+      }
+    }
   }
   function openCounterForm(offer) {
     showAction(
@@ -620,6 +629,15 @@
     }
     const snap = await db.collection("users").doc(currentUser.uid).get();
     profile = snap.exists ? snap.data() : null;
+    if (isCaptain() && profile && profile.captain !== true) {
+      await db.collection("users").doc(currentUser.uid).update({
+        captain: true,
+        crewMember: false,
+        updatedAt: serverTime()
+      });
+      profile.captain = true;
+      profile.crewMember = false;
+    }
     updateAccountButton();
     renderChatGate();
     renderTradesGate();
