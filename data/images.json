@@ -107,6 +107,21 @@
     "topaz diamond": "assets/images/items/topaz-diamond.webp",
     "werewolf": "assets/images/items/werewolf.webp",
     "yeti": "assets/images/items/yeti.webp",
-    "torment pain": "assets/images/items/torment-pain.webp"
+    "torment pain": "assets/images/items/torment-pain.webp",
+    "dragon east": "assets/images/items/east-dragon.webp",
+    "dragon west": "assets/images/items/west-dragon.webp",
+    "daydream portal": "assets/images/items/day-dream-portal-2cfaf6fa.webp",
+    "eclipse dragon": "assets/images/items/eclipse.webp",
+    "ember dragon west": "assets/images/items/ember-west-dragon.webp",
+    "empyrean kitsune": "assets/images/items/galaxy-empyrean-kitsune.webp",
+    "frostbound dragon north": "assets/images/items/frostbound-dragon-9ccd6ed4.webp",
+    "glacier eagle": "assets/images/items/eagle-glacier.webp",
+    "hellfire gas": "assets/images/items/hellfire-22c33457.webp",
+    "matrix eagle": "assets/images/items/eagle-matrix.webp",
+    "parrot eagle": "assets/images/items/parrot.webp",
+    "rabid dog blade": "assets/images/items/rabid-skin.webp",
+    "requiem eagle": "assets/images/items/eagle-requiem.webp",
+    "vibes frame break": "assets/images/items/vibe-frame-break-87757c90.webp",
+    "werewolf tiger": "assets/images/items/werewolf.webp"
   }
 }
