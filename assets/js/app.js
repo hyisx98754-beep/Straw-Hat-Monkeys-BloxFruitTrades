@@ -4,6 +4,21 @@
   const $ = s => document.querySelector(s);
   const state = { category:"All", query:"", form:"regular", mine:[], theirs:[] };
   let items = [];
+  const normalizeName = name => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const knownCategories = new Map([
+    ...(window.BF_CATALOG?.fruits || []).map(name => [normalizeName(name), "Fruits"]),
+    ...(window.BF_CATALOG?.limited || []).map(name => [normalizeName(name), "Skins"]),
+    ...(window.BF_CATALOG?.passes || []).map(name => [normalizeName(name), "Gamepasses"])
+  ]);
+  function fallbackCatalog() {
+    const catalog = window.BF_CATALOG || {};
+    return [
+      ...(catalog.fruits || []).map(name => ({ name, category:"Fruits" })),
+      ...(catalog.limited || []).map(name => ({ name, category:"Skins" })),
+      ...(catalog.passes || []).map(name => ({ name, category:"Gamepasses" }))
+    ].map(x => ({ ...x, regular:null, regularMax:null, permanent:null, demand:null, image:null }));
+  }
+  items = fallbackCatalog();
   const fmt = n => n == null ? "Not listed" : n >= 1e9 ? (n/1e9).toFixed(2)+"B" : n >= 1e6 ? (n/1e6).toFixed(2)+"M" : n >= 1e3 ? (n/1e3).toFixed(1)+"K" : String(n);
   const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function numberValue(s) {
@@ -159,7 +174,13 @@
       const html=await sourceRes.text();
       const parsed=parseSource(html);
       if(parsed.length<20)throw new Error("Only "+parsed.length+" items parsed; refusing to replace catalogue with incomplete data.");
-      items=parsed.map(x=>({...x,category:x.category==="Gamepass"?"Gamepasses":x.category==="Limited"?"Skins":["Mythical","Legendary","Rare","Uncommon","Common"].includes(x.category)?"Fruits":"Other"}));
+      items=parsed.map(x=>{
+        const known = knownCategories.get(normalizeName(x.name));
+        const parsedCategory = x.category==="Gamepass" ? "Gamepasses" :
+          x.category==="Limited" ? "Skins" :
+          ["Mythical","Legendary","Rare","Uncommon","Common"].includes(x.category) ? "Fruits" : "Other";
+        return { ...x, category: known || parsedCategory };
+      });
       const meta=metaRes.ok?await metaRes.json():null;
       if(status)status.textContent="LIVE · "+items.length+" ITEMS";
       if(last)last.textContent=meta?.meta?.updatedAt?new Date(meta.meta.updatedAt).toLocaleString():"Source downloaded";
@@ -169,7 +190,7 @@
     } catch(err) {
       if(status)status.textContent="SYNC ERROR";
       if(last)last.textContent=err.message;
-      items=[];
+      if(!items.length) items=fallbackCatalog();
       renderCatalog();renderCalc();
       console.error("BloxFruitTrades sync:",err);
     }
