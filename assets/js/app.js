@@ -27,6 +27,59 @@
     if(!m)return null;
     return Number(m[1])*({K:1e3,M:1e6,B:1e9}[String(m[2]||"").toUpperCase()]||1);
   }
+  function extractItemImage(anchor, card, sourceBase) {
+    const candidates = [];
+    const roots = [anchor, card].filter(Boolean);
+    const seen = new Set();
+
+    function add(value, priority = 0) {
+      if (!value) return;
+      const raw = String(value).trim().replace(/^["']|["']$/g, "");
+      if (!raw || /^(data:|blob:|javascript:|about:)/i.test(raw)) return;
+      try {
+        const url = new URL(raw, sourceBase + "/value-list");
+        if (!/^https?:$/.test(url.protocol)) return;
+        const itemCdn = url.hostname === "cdn.vaultedvaluesx.com" && /\/items\//i.test(url.pathname);
+        const webp = /\.webp(?:$|\?)/i.test(url.href);
+        candidates.push({ url: url.href, score: priority + (itemCdn ? 1000 : 0) + (webp ? 100 : 0) });
+      } catch (_) {}
+    }
+
+    function addSrcset(value) {
+      if (!value) return;
+      for (const part of String(value).split(",")) {
+        const pieces = part.trim().split(/\s+/);
+        const descriptor = pieces[1] || "";
+        const size = Number((descriptor.match(/^(\d+(?:\.\d+)?)(w|x)$/i) || [])[1] || 0);
+        add(pieces[0], Math.min(size, 2000) / 10);
+      }
+    }
+
+    for (const root of roots) {
+      const elements = [];
+      if (root.matches?.("img,source")) elements.push(root);
+      elements.push(...root.querySelectorAll("img,source"));
+      for (const el of elements) {
+        if (seen.has(el)) continue;
+        seen.add(el);
+        for (const attr of ["data-src", "data-lazy-src", "data-original", "data-image", "data-img", "data-url", "src"]) {
+          add(el.getAttribute(attr), attr === "src" ? 1 : 10);
+        }
+        addSrcset(el.getAttribute("data-srcset"));
+        addSrcset(el.getAttribute("srcset"));
+        const style = el.getAttribute("style") || "";
+        for (const match of style.matchAll(/url\((['"]?)(.*?)\1\)/gi)) add(match[2], 5);
+      }
+      const bg = root.getAttribute?.("data-background") || root.getAttribute?.("data-bg");
+      add(bg, 3);
+      const rootStyle = root.getAttribute?.("style") || "";
+      for (const match of rootStyle.matchAll(/url\((['"]?)(.*?)\1\)/gi)) add(match[2], 2);
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0]?.url || null;
+  }
+
   function parseSource(html) {
     const doc = new DOMParser().parseFromString(html, "text/html");
     const found = new Map();
@@ -67,21 +120,7 @@
           /\bLimited\b/i.test(t) ? "Limited" :
           (t.match(/\b(Mythical|Legendary|Rare|Uncommon|Common)\b/i) || [])[1] || "Other" );
 
-      const img = candidate.node.querySelector("img");
-      let image = null;
-      if (img) {
-        let raw = img.getAttribute("data-src") ||
-          img.getAttribute("data-lazy-src") ||
-          img.getAttribute("data-original") ||
-          img.getAttribute("src");
-        if (!raw) {
-          const srcset = img.getAttribute("data-srcset") || img.getAttribute("srcset");
-          if (srcset) raw = srcset.split(",")[0].trim().split(/\s+/)[0];
-        }
-        if (raw && !/^data:/i.test(raw)) {
-          try { image = new URL(raw, sourceBase + "/value-list").href; } catch (_) {}
-        }
-      }
+      const image = extractItemImage(a, candidate.node, sourceBase);
 
       const record = {
         name,
