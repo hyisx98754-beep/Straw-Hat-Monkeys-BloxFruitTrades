@@ -94,9 +94,8 @@
       (errorText ? '<div class="modal-error">' + esc(errorText) + '</div>' : '') +
       '<form id="register-form" class="community-form">' +
         '<label>Website username<input id="register-username" minlength="3" maxlength="20" autocomplete="username" placeholder="YourUsername" required></label>' +
-        '<label>Password<input id="register-password" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" required></label>' +
-        '<label>Confirm password<input id="register-confirm" type="password" minlength="8" autocomplete="new-password" placeholder="Repeat your password" required></label>' +
-        '<div class="modal-note">The site creates an internal Firebase sign-in ID ending in <b>@gmail.com</b> from your username. You do not need to enter a real email. This is not a mailbox, so password-reset emails will not work; keep your password safe.</div>' +
+        '<label>Password<input id="register-password" type="password" autocomplete="new-password" placeholder="Choose a password" required></label>' +
+        '<div class="modal-note">No real Gmail address is requested. The site creates an internal Firebase sign-in ID from your username ending in <b>@gmail.com</b>. This is not a mailbox. Firebase requires at least 6 characters for passwords, but no uppercase, number or symbol is required.</div>' +
         '<button class="primary" type="submit">Next</button>' +
       '</form><button id="show-login" class="text-action" type="button">I already have an account — sign in</button>';
     $("#register-form").addEventListener("submit", registerAccount);
@@ -189,17 +188,12 @@
     event.preventDefault();
     const username = $("#register-username").value.trim();
     const password = $("#register-password").value;
-    const confirm = $("#register-confirm").value;
     if (!validUsername(username)) {
       renderRegister("Use 3–20 characters: letters, numbers or underscore.");
       return;
     }
-    if (password.length < 8) {
-      renderRegister("Your password must contain at least 8 characters.");
-      return;
-    }
-    if (password !== confirm) {
-      renderRegister("The passwords do not match.");
+    if (password.length < 6) {
+      renderRegister("Firebase requires a password with at least 6 characters.");
       return;
     }
     const slug = usernameSlug(username);
@@ -244,7 +238,9 @@
         ? "Email/Password sign-in is not enabled yet in Firebase Authentication."
         : error.code === "auth/email-already-in-use"
           ? "That username is already registered. Choose another or sign in."
-          : error.message || "Could not create account.";
+          : error.code === "auth/weak-password"
+            ? "Use at least 6 characters. No uppercase, number or symbol is required."
+            : error.message || "Could not create account.";
       renderRegister(message);
     }
   }
