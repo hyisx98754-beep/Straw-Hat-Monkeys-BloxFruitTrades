@@ -1,1 +1,88 @@
-(()=>{const C=window.BF_CATALOG||{},$=s=>document.querySelector(s);const items=[...(C.fruits||[]).map(name=>({name,cat:"Fruits",kind:"Fruit"})),...(C.fruits||[]).map(name=>({name:"Permanent "+name,base:name,cat:"Permanent",kind:"Permanent"})),...(C.limited||[]).map(name=>({name,cat:"Limiteds",kind:"Limited"})),...(C.passes||[]).map(name=>({name,cat:"Gamepasses",kind:"Gamepass"}))];const values={"Dragon (West)":3780000000,"Dragon (East)":3240000000,Kitsune:540000000,Magnet:360000000,Venom:120000000,Control:90000000,Tiger:80000000,Yeti:70000000,Gas:60000000,Dough:30000000,Lightning:20000000,"T-Rex":20000000,Pain:10000000,Gravity:10000000,Mammoth:10000000,Spirit:10000000,Portal:10000000,Buddha:10000000,Shadow:6500000,Blizzard:5000000,Phoenix:2750000,Sound:2500000,Creation:2000000,Spider:1500000};const imageIds={"Dragon (West)":1,"Dragon (East)":2,Kitsune:3,Control:12,Venom:13,"+1 Fruit Storage":51};const permanentValues={"Dragon (West)":7470000000};const state={category:"All",query:"",mine:[],theirs:[]};const val=n=>n.startsWith("Permanent ")?(permanentValues[n.replace(/^Permanent /,"")]??null):(values[n]??null);const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+"B":n>=1e6?(n/1e6).toFixed(2)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":String(n);function page(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("hidden",p.id!==id));document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===id));if(id==="catalog")render();if(id==="analyzer")calc()}document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>page(b.dataset.page)));$("#explore")?.addEventListener("click",()=>page("catalog"));$("#menu")?.addEventListener("click",()=>{const n=$("#nav");n.style.display=n.style.display==="flex"?"none":"flex"});document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{state.category=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));render()}));$("#search")?.addEventListener("input",e=>{state.query=e.target.value.toLowerCase();render()});function render(){const list=items.filter(x=>(state.category==="All"||x.cat===state.category)&&x.name.toLowerCase().includes(state.query));$("#count").textContent=list.length+" items";$("#items").innerHTML=list.map((x,i)=>{const v=val(x.name),id=imageIds[x.base||x.name],img=id?'<img loading="lazy" src="https://bloxfruitsvalues.com/api/bloxfruits/item-image/'+id+'" alt="'+x.name+'" onerror="this.remove()">':'<span class="art-fallback">✦</span>';return '<article class="item" style="animation:enter .3s '+Math.min(i,10)*.02+'s both"><div class="item-top"><div class="item-icon art">'+img+'</div><span class="tag">'+x.kind+'</span></div><h3>'+x.name+'</h3><div class="item-foot"><span>Gameful value</span><span class="value">'+(v===null?"Not loaded":fmt(v))+'</span></div><div class="item-actions"><button data-add="mine" data-name="'+x.name+'">+ My offer</button><button data-add="theirs" data-name="'+x.name+'">+ Their offer</button></div></article>'}).join("")||'<div class="empty">No items match your search.</div>';$("#items").querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>{(b.dataset.add==="mine"?state.mine:state.theirs).push(b.dataset.name);page("analyzer")}))}function total(arr){return arr.reduce((s,n)=>s+(val(n)||0),0)}function side(name,arr){return '<div class="calc-side"><div class="calc-title"><h3>'+(name==="mine"?"Your offer":"Their offer")+'</h3><span class="value">'+fmt(total(arr))+'</span></div><div class="calc-list">'+(arr.map((n,i)=>'<div class="calc-item"><span>'+n+'</span><b>'+(val(n)===null?"Value unavailable":fmt(val(n)))+'</b><button data-remove="'+name+'" data-index="'+i+'">×</button></div>').join("")||'<p class="muted">Add items from the catalogue or search below.</p>')+'</div><small>'+arr.filter(n=>val(n)===null).length+' item(s) without verified values.</small></div>'}function calc(){const host=$("#calc-columns");if(!host)return;host.innerHTML=side("mine",state.mine)+side("theirs",state.theirs);host.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{(b.dataset.remove==="mine"?state.mine:state.theirs).splice(+b.dataset.index,1);calc()}));const a=total(state.mine),b=total(state.theirs),missing=[...state.mine,...state.theirs].some(n=>val(n)===null),r=$("#calc-result");if(!state.mine.length||!state.theirs.length)r.textContent="Add items to both sides to compare.";else if(missing)r.textContent="Some items have no verified value and are excluded from totals.";else if(a>b)r.textContent="WIN for you · +"+fmt(a-b);else if(a<b)r.textContent="LOSS for you · −"+fmt(b-a);else r.textContent="FAIR TRADE · Equal value"}const search=$("#calc-search"),suggest=$("#calc-suggestions");search?.addEventListener("input",()=>{const q=search.value.toLowerCase();suggest.innerHTML=items.filter(x=>x.name.toLowerCase().includes(q)).slice(0,8).map(x=>'<button data-pick="'+x.name+'">'+x.name+' <span>'+(val(x.name)===null?"No value":fmt(val(x.name)))+'</span></button>').join("");suggest.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>{(($("#add-side").value==="mine")?state.mine:state.theirs).push(b.dataset.pick);search.value="";suggest.innerHTML="";calc()}))});const s=$("#sync-status");if(s)s.textContent="CATALOG READY";const last=$("#last-check");async function checkSource(){if(last)last.textContent="Checking Gameful…";try{const response=await fetch("https://bloxfruitsvalues.com/value-list",{mode:"cors",cache:"no-store"});if(!response.ok)throw new Error("HTTP "+response.status);if(last)last.textContent="Source reachable · "+new Date().toLocaleTimeString()}catch(e){if(last)last.textContent="Source sync needs backend setup"}}checkSource();setInterval(checkSource,60000);render();calc()})();
+(() => {
+  "use strict";
+  const C=window.BF_CATALOG||{}, $=s=>document.querySelector(s);
+  const state={category:"All",query:"",form:"regular",mine:[],theirs:[]};
+  const items=[
+    ...(C.fruits||[]).map(name=>({name,category:"Fruits",kind:"Fruit"})),
+    ...(C.limited||[]).map(name=>({name,category:"Skins",kind:"Limited skin"})),
+    ...(C.passes||[]).map(name=>({name,category:"Gamepasses",kind:"Gamepass"}))
+  ];
+  // Values copied from the visible Gameful value list; unknown values stay blank.
+  const regularValues={
+    "Dragon (West)":3780000000,"Dragon (East)":3240000000,"Kitsune":540000000,
+    "Magnet":360000000,"Venom":120000000,"Control":90000000,"Tiger":80000000,
+    "Yeti":70000000,"Gas":60000000,"Dough":30000000,"Lightning":20000000,
+    "T-Rex":20000000,"Pain":10000000,"Gravity":10000000,"Mammoth":10000000,
+    "Spirit":10000000,"Portal":10000000,"Buddha":10000000,"Shadow":6500000,
+    "Blizzard":5000000,"Phoenix":2750000,"Sound":2500000,"Creation":2000000,"Spider":1500000
+  };
+  const permanentValues={"Dragon (West)":7470000000};
+  const images={"Dragon (West)":"https://bloxfruitsvalues.com/media/bb/bbe7a328bff2ff55843ded780eb26b8a.webp?format=webp&v=unmarked-v1&w=512"};
+  const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+"B":n>=1e6?(n/1e6).toFixed(2)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":String(n);
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const getValue=(name,form="regular")=>(form==="permanent"?permanentValues[name]:regularValues[name])??null;
+  function go(id){
+    document.querySelectorAll(".page").forEach(p=>p.classList.toggle("hidden",p.id!==id));
+    document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
+    if(id==="catalog")renderCatalog();if(id==="analyzer")renderCalc();
+  }
+  document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.page)));
+  $("#explore")?.addEventListener("click",()=>go("catalog"));
+  $("#menu")?.addEventListener("click",()=>{const n=$("#nav");n.style.display=n.style.display==="flex"?"none":"flex"});
+  document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{
+    state.category=b.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));
+    renderCatalog();
+  }));
+  $("#search")?.addEventListener("input",e=>{state.query=e.target.value.toLowerCase();renderCatalog()});
+  $("#form-toggle")?.addEventListener("click",()=>{
+    state.form=state.form==="regular"?"permanent":"regular";
+    $("#form-toggle").textContent=state.form==="regular"?"Show permanent values":"Show regular values";
+    renderCatalog();
+  });
+  function renderCatalog(){
+    const visible=items.filter(x=>(state.category==="All"||x.category===state.category)&&x.name.toLowerCase().includes(state.query));
+    $("#count").textContent=visible.length+" items";
+    $("#items").innerHTML=visible.map((x,i)=>{
+      const value=getValue(x.name,state.form),src=images[x.name];
+      const art=src?'<img loading="lazy" src="'+src+'" alt="'+esc(x.name)+'" onerror="this.parentElement.innerHTML=\'<span class=&quot;art-fallback&quot;>✦</span>\'">':'<span class="art-fallback">✦</span>';
+      return '<article class="item" style="animation:enter .3s '+Math.min(i,10)*.02+'s both"><div class="item-top"><div class="item-icon art">'+art+'</div><span class="tag">'+esc(x.kind)+'</span></div><h3>'+esc(x.name)+'</h3><div class="item-foot"><span>'+(state.form==="regular"?"Regular":"Permanent")+'</span><span class="value">'+(value===null?"Not verified":fmt(value))+'</span></div><div class="item-actions"><button data-add="mine" data-name="'+esc(x.name)+'">+ My offer</button><button data-add="theirs" data-name="'+esc(x.name)+'">+ Their offer</button></div></article>';
+    }).join("")||'<div class="empty">No items match your search.</div>';
+    $("#items").querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>{
+      (b.dataset.add==="mine"?state.mine:state.theirs).push({name:b.dataset.name,form:state.form});
+      go("analyzer");
+    }));
+  }
+  const total=arr=>arr.reduce((sum,item)=>sum+(getValue(item.name,item.form)||0),0);
+  function side(key,arr){
+    return '<div class="calc-side"><div class="calc-title"><h3>'+(key==="mine"?"Your offer":"Their offer")+'</h3><span class="value">'+fmt(total(arr))+'</span></div><div class="calc-list">'+(arr.map((item,i)=>{
+      const v=getValue(item.name,item.form);
+      return '<div class="calc-item"><span>'+esc(item.name)+' <small>('+item.form+')</small></span><b>'+(v===null?"Not verified":fmt(v))+'</b><button data-remove="'+key+'" data-index="'+i+'" aria-label="Remove">×</button></div>';
+    }).join("")||'<p class="muted">Add items from the catalogue or search below.</p>')+'</div><small>'+arr.filter(x=>getValue(x.name,x.form)===null).length+' item(s) without a verified value.</small></div>';
+  }
+  function renderCalc(){
+    const host=$("#calc-columns");if(!host)return;
+    host.innerHTML=side("mine",state.mine)+side("theirs",state.theirs);
+    host.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{
+      (b.dataset.remove==="mine"?state.mine:state.theirs).splice(+b.dataset.index,1);renderCalc();
+    }));
+    const a=total(state.mine),b=total(state.theirs),unknown=[...state.mine,...state.theirs].some(x=>getValue(x.name,x.form)===null),r=$("#calc-result");
+    if(!state.mine.length||!state.theirs.length)r.textContent="Add items to both sides to compare.";
+    else if(unknown)r.textContent="Some items have no verified value. The comparison excludes those items.";
+    else if(a>b)r.textContent="WIN for you · +"+fmt(a-b);
+    else if(a<b)r.textContent="LOSS for you · −"+fmt(b-a);
+    else r.textContent="FAIR TRADE · Equal value";
+  }
+  const search=$("#calc-search"),suggest=$("#calc-suggestions");
+  search?.addEventListener("input",()=>{
+    const q=search.value.toLowerCase();
+    suggest.innerHTML=items.filter(x=>x.name.toLowerCase().includes(q)).slice(0,10).map(x=>'<button data-pick="'+esc(x.name)+'">'+esc(x.name)+' <span>'+(getValue(x.name,state.form)===null?"Not verified":fmt(getValue(x.name,state.form)))+'</span></button>').join("");
+    suggest.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>{
+      ( ($("#add-side").value==="mine")?state.mine:state.theirs).push({name:b.dataset.pick,form:state.form});
+      search.value="";suggest.innerHTML="";renderCalc();
+    }));
+  });
+  const sync=$("#sync-status");if(sync)sync.textContent="CATALOG READY";
+  const last=$("#last-check");if(last)last.textContent="Sync service not deployed";
+  renderCatalog();renderCalc();
+})();
