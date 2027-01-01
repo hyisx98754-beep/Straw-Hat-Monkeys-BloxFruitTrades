@@ -215,8 +215,10 @@
     const a=total(state.mine),b=total(state.theirs),unknown=[...state.mine,...state.theirs].some(i=>itemValue(i)===null),r=$("#calc-result");
     if(!state.mine.length||!state.theirs.length)r.textContent="Add items to both sides to compare.";
     else if(unknown)r.textContent="Some items have no numeric value. The comparison excludes those items.";
-    else if(a>b)r.textContent="WIN for you · +"+fmt(a-b);
-    else if(a<b)r.textContent="LOSS for you · −"+fmt(b-a);
+    // "Mine" is what you give; "Theirs" is what you receive.
+    // Receiving more value is a WIN; giving more value is a LOSS.
+    else if(a>b)r.textContent="LOSS for you · −"+fmt(a-b);
+    else if(a<b)r.textContent="WIN for you · +"+fmt(b-a);
     else r.textContent="FAIR TRADE · Equal value";
   }
   const search=$("#calc-search"),suggest=$("#calc-suggestions");
