@@ -69,4 +69,5 @@
   } catch (_) {}
   setBrightness(savedBrightness,false);
   setTheme(savedTheme,false);
+  window.dispatchEvent(new Event("shm:request-auth-state"));
 })();
