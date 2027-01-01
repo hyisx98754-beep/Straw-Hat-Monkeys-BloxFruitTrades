@@ -84,3 +84,49 @@
 .admin-user button{border:1px solid var(--line);background:#ffffff08;color:var(--text);padding:7px 9px;border-radius:8px;font-size:10px}
 @media(max-width:800px){.community-layout,.trades-layout{grid-template-columns:1fr}.community-info{order:-1}}
 @media(max-width:650px){.chat-messages{height:330px}.modal-card{padding:23px 18px}.trade-values{grid-template-columns:1fr 1fr}.nav{flex-wrap:wrap}}
+
+
+/* Floating settings */
+#site-dim-layer{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:940;transition:opacity .16s}
+.settings-dock{position:fixed;right:22px;bottom:22px;z-index:960;font-family:'DM Sans',sans-serif}
+.settings-gear{width:58px;height:58px;border-radius:50%;border:1px solid #f4c66a99;background:linear-gradient(145deg,#f4c66a,#bd8b39);color:#16120b;font-size:27px;display:grid;place-items:center;box-shadow:0 10px 34px #0009,0 0 0 5px #f4c66a17;transition:transform .2s,box-shadow .2s}
+.settings-gear:hover{transform:translateY(-3px) rotate(25deg);box-shadow:0 14px 38px #000b,0 0 0 7px #f4c66a22}
+.settings-panel{position:absolute;right:0;bottom:72px;width:min(310px,calc(100vw - 32px));border:1px solid #f4c66a66;border-radius:18px;padding:17px;background:linear-gradient(145deg,#1a2133,#0b101b);box-shadow:0 24px 75px #000c;animation:enter .18s ease both}
+.settings-panel[hidden]{display:none!important}
+.settings-panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
+.settings-eyebrow{font-size:8px;letter-spacing:1.7px;color:#e9bd64}
+.settings-panel-head h3{font:700 21px 'Space Grotesk';margin:4px 0 0;color:#f4f6ff}
+.settings-close{width:29px;height:29px;border:0;border-radius:8px;background:#ffffff12;color:#fff;font-size:20px}
+.settings-option{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0}
+.settings-option strong{display:block;font-size:12px;color:#f4f6ff}
+.settings-option span{display:block;font-size:10px;color:#929bb1;margin-top:3px}
+.settings-option output{font-size:11px;color:#f4c66a;font-weight:700}
+.brightness-range{width:100%;accent-color:#f4c66a;cursor:pointer;margin:2px 0 12px}
+.settings-choice{border:1px solid #ffffff22;background:#ffffff0b;color:#f4c66a;border-radius:8px;padding:7px 11px;font-size:11px}
+.settings-action{display:flex;align-items:center;gap:12px;width:100%;padding:11px 9px;text-align:left;border:0;border-top:1px solid #ffffff12;background:transparent;color:#f4f6ff}
+.settings-action>span:first-child{font-size:19px;color:#f4c66a;width:22px;text-align:center}
+.settings-action>span:nth-child(2){flex:1}
+.settings-action strong{display:block;font-size:11px}
+.settings-action small{display:block;color:#929bb1;font-size:9px;margin-top:3px}
+.settings-action>b{font-size:20px;color:#929bb1}
+.settings-action:hover{background:#ffffff09}
+.settings-foot{border-top:1px solid #ffffff12;padding-top:11px;margin-top:5px;color:#7f899f;font-size:9px}
+body.light-mode{background:#eef1f7!important;color:#202638!important}
+body.light-mode .topbar{background:#f7f8fbeF!important;border-bottom-color:#d6dbe6}
+body.light-mode .nav button{color:#687187}
+body.light-mode .nav button.active,body.light-mode .nav button:hover{color:#202638;background:#dfe4ef}
+body.light-mode .hero p,body.light-mode .section-head p{color:#606b80}
+body.light-mode .stat,body.light-mode .item,body.light-mode .market-panel,body.light-mode .calculator,body.light-mode .community-panel{background:#fff;color:#202638;border-color:#dce1eb}
+body.light-mode .item h3,body.light-mode .market-panel h3,body.light-mode .community-panel h3,body.light-mode .panel-top h3{color:#202638}
+body.light-mode .item-foot,body.light-mode .source span,body.light-mode .muted{color:#667187}
+body.light-mode .search input,body.light-mode .calc-tools input,body.light-mode .calc-tools select,body.light-mode .calc-side,body.light-mode .trade-value-box,body.light-mode .chat-bubble,body.light-mode .community-form input,body.light-mode .community-form textarea{background:#f3f5f9;color:#202638;border-color:#dce1eb}
+body.light-mode .settings-panel{background:linear-gradient(145deg,#fff,#edf1f7);border-color:#d9b15f}
+body.light-mode .settings-panel-head h3,body.light-mode .settings-option strong,body.light-mode .settings-action{color:#202638}
+body.light-mode .settings-action{border-top-color:#e1e5ed}
+body.light-mode .settings-option span,body.light-mode .settings-action small,body.light-mode .settings-foot{color:#69758a}
+body.light-mode .modal-card{background:linear-gradient(145deg,#fff,#edf1f7);color:#202638}
+body.light-mode .modal-card h2{color:#202638}
+body.light-mode .modal-intro{color:#657086}
+body.light-mode .community-gate{background:#fff8e8;color:#77561a}
+body.light-mode .community-gate p{color:#72674e}
+@media(max-width:650px){.settings-dock{right:14px;bottom:14px}.settings-gear{width:52px;height:52px;font-size:24px}.settings-panel{bottom:64px}}
