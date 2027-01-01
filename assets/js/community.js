@@ -668,6 +668,7 @@
     button.textContent = currentUser && profile ? "@" + profile.username : "Link Roblox";
   }
   $("#account-open").addEventListener("click", openAccount);
+  window.addEventListener("shm:request-auth-state", updateAccountButton);
   window.addEventListener("shm:open-account", openAccount);
   window.addEventListener("shm:logout", async function () {
     try {
