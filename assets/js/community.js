@@ -659,11 +659,24 @@
     startNegotiations();
   }
   function updateAccountButton() {
+    const signedIn = !!currentUser;
+    window.dispatchEvent(new CustomEvent("shm:auth-state", {
+      detail: { signedIn: signedIn, username: profile && profile.username ? profile.username : "" }
+    }));
     const button = $("#account-open");
     if (!button) return;
     button.textContent = currentUser && profile ? "@" + profile.username : "Link Roblox";
   }
   $("#account-open").addEventListener("click", openAccount);
+  window.addEventListener("shm:open-account", openAccount);
+  window.addEventListener("shm:logout", async function () {
+    try {
+      await auth.signOut();
+      hideModal();
+    } catch (error) {
+      alert("Could not sign out: " + error.message);
+    }
+  });
   document.querySelectorAll("[data-link-account]").forEach(function (button) {
     button.addEventListener("click", openAccount);
   });
