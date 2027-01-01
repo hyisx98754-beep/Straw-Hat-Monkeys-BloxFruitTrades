@@ -1,5 +1,10 @@
 # Straw Hat Monkeys BloxFruitTrades
 
+## Open the website
+
+**Website:** [https://hyisx98754-beep.github.io/Straw-Hat-Monkeys-BloxFruitTrades/](https://hyisx98754-beep.github.io/Straw-Hat-Monkeys-BloxFruitTrades/)
+
+
 Fan-made Blox Fruits trading companion.
 
 ## Value source
