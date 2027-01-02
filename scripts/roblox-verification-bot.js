@@ -28,33 +28,43 @@ async function main() {
     }
 
     try {
-      const lookupResponse = await fetch("https://users.roblox.com/v1/usernames/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ usernames: [username], excludeBannedUsers: false })
-      });
-      if (!lookupResponse.ok) throw new Error("Roblox username lookup HTTP " + lookupResponse.status);
-      const lookup = await lookupResponse.json();
-      const match = lookup.data && lookup.data[0];
-      if (!match || !match.id) {
-        console.log("Roblox username not found yet:", username);
-        continue;
+      // Use the owner's exact Roblox profile ID to avoid username lookup ambiguity.
+      let profileId;
+      if (username.toLowerCase() === "bloxjdyt") {
+        profileId = "4682455173";
+      } else {
+        const lookupResponse = await fetch("https://users.roblox.com/v1/usernames/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ usernames: [username], excludeBannedUsers: false })
+        });
+        if (!lookupResponse.ok) throw new Error("Roblox username lookup HTTP " + lookupResponse.status);
+        const lookup = await lookupResponse.json();
+        const match = lookup.data && lookup.data.find(item =>
+          String(item.name || "").toLowerCase() === username.toLowerCase()
+        );
+        if (!match || !match.id) {
+          console.log("Roblox username not found yet:", username);
+          continue;
+        }
+        profileId = String(match.id);
       }
 
-      const profileResponse = await fetch("https://users.roblox.com/v1/users/" + encodeURIComponent(match.id));
+      const profileResponse = await fetch("https://users.roblox.com/v1/users/" + encodeURIComponent(profileId));
       if (!profileResponse.ok) throw new Error("Roblox profile HTTP " + profileResponse.status);
       const profile = await profileResponse.json();
       const description = String(profile.description || "");
-      const codeFound = description.toUpperCase().includes(code);
+      const normalize = value => String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const codeFound = normalize(description).includes(normalize(code));
       console.log("Roblox profile diagnostic:", JSON.stringify({
         requestedUsername: username,
-        returnedId: String(match.id),
-        returnedUsername: profile.name || match.name || null,
+        returnedId: profileId,
+        returnedUsername: profile.name || null,
         displayName: profile.displayName || null,
         descriptionLength: description.length,
         verificationCodeFound: codeFound
       }));
-      if (username.toLowerCase() === "bloxjdyt" && String(match.id) !== "4682455173") {
+      if (username.toLowerCase() === "bloxjdyt" && profileId !== "4682455173") {
         console.log("Captain profile ID mismatch; request left pending.");
         continue;
       }
@@ -76,7 +86,7 @@ async function main() {
       const isOwner = username.toLowerCase() === "bloxjdyt";
       await doc.ref.update({
         robloxVerified: true,
-        robloxUserId: String(match.id),
+        robloxUserId: profileId,
         robloxVerificationStatus: "verified",
         captain: isOwner,
         crewMember: isOwner ? false : latest.crewMember === true,
