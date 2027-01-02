@@ -10,7 +10,6 @@
     appId: "1:383680467484:web:b83bf102b5b065cafd45d9"
   };
 
-  const CAPTAIN_UID = "SET_CAPTAIN_FIREBASE_UID_AFTER_OWNER_REGISTRATION";
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   const $ = (selector) => document.querySelector(selector);
   const authModal = $("#account-modal");
@@ -48,7 +47,7 @@
     return !!(currentUser && profile && profile.robloxVerified === true);
   }
   function isCaptain() {
-    return !!(currentUser && CAPTAIN_UID.indexOf("SET_") !== 0 && currentUser.uid === CAPTAIN_UID);
+    return !!(currentUser && profile && profile.captain === true && profile.robloxVerified === true && String(profile.robloxUserId || "") === "4682455173");
   }
   function avatarUrl(data) {
     if (data && data.robloxUserId) {
@@ -625,15 +624,6 @@
     }
     const snap = await db.collection("users").doc(currentUser.uid).get();
     profile = snap.exists ? snap.data() : null;
-    if (isCaptain() && profile && profile.captain !== true) {
-      await db.collection("users").doc(currentUser.uid).update({
-        captain: true,
-        crewMember: false,
-        updatedAt: serverTime()
-      });
-      profile.captain = true;
-      profile.crewMember = false;
-    }
     updateAccountButton();
     renderChatGate();
     renderTradesGate();
