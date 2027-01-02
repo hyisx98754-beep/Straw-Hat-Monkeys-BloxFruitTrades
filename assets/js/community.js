@@ -176,11 +176,11 @@
     try {
       await db.collection("users").doc(currentUser.uid).update({
         robloxUsername: robloxName,
-        robloxVerificationStatus: "checking",
+        robloxVerificationStatus: "pending",
         updatedAt: serverTime()
       });
       profile.robloxUsername = robloxName;
-      profile.robloxVerificationStatus = "checking";
+      profile.robloxVerificationStatus = "pending";
       const idToken = await currentUser.getIdToken(true);
       const response = await fetch(ROBLOX_VERIFY_ENDPOINT, {
         method: "POST",
@@ -329,14 +329,11 @@
     if (!pendingHost || !crewHost) return;
     try {
       const pending = await db.collection("users").where("robloxVerificationStatus", "==", "pending").limit(30).get();
-      pendingHost.innerHTML = '<h4>Pending Roblox verification</h4>' +
+      pendingHost.innerHTML = '<h4>Automatic Roblox verification</h4>' +
         (pending.empty ? '<p class="modal-note">No pending requests.</p>' : pending.docs.map(function (doc) {
           const u = doc.data();
-          return '<div class="admin-user"><span><b>@' + esc(u.username) + '</b><br><small>Roblox: @' + esc(u.robloxUsername || "not entered") + ' · code: ' + esc(u.robloxVerificationCode || "") + '</small></span><button data-admin-verify="' + doc.id + '">Approve after checking</button></div>';
+          return '<div class="admin-user"><span><b>@' + esc(u.username) + '</b><br><small>Roblox: @' + esc(u.robloxUsername || "not entered") + ' · waiting for profile code check</small></span><span class="tag">AUTOMATIC</span></div>';
         }).join(""));
-      pendingHost.querySelectorAll("[data-admin-verify]").forEach(function (button) {
-        button.addEventListener("click", function () { approveRoblox(button.dataset.adminVerify); });
-      });
       const crew = await db.collection("users").where("crewMember", "==", true).limit(50).get();
       crewHost.innerHTML = '<h4>Straw Hat crew</h4>' +
         (crew.empty ? '<p class="modal-note">No crew members yet.</p>' : crew.docs.map(function (doc) {
@@ -350,21 +347,6 @@
     } catch (error) {
       pendingHost.textContent = "Captain tools are not configured yet: " + error.message;
     }
-  }
-  async function approveRoblox(uid) {
-    if (!isCaptain()) return;
-    if (!confirm("Approve this Roblox profile after checking that the code appears in its public description?")) return;
-    const target = await db.collection("users").doc(uid).get();
-    if (!target.exists) return;
-    const data = target.data();
-    const isOwner = String(data.robloxUsername || "").toLowerCase() === "bloxjdyt";
-    await db.collection("users").doc(uid).update({
-      robloxVerified: true,
-      captain: isOwner,
-      crewMember: isOwner ? false : data.crewMember === true,
-      updatedAt: serverTime()
-    });
-    await loadCaptainPanel();
   }
   async function setCrewMember(uid, enabled) {
     if (!isCaptain()) return;
