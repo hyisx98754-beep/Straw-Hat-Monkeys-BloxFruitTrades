@@ -163,28 +163,55 @@
     $("#roblox-form").addEventListener("submit", submitRobloxRequest);
     $("#account-back").addEventListener("click", renderAccount);
   }
+  // Set this to the deployed Cloudflare Worker URL (ending in /verify).
+  const ROBLOX_VERIFY_ENDPOINT = "https://SET-YOUR-WORKER-URL.workers.dev/verify";
+
   async function submitRobloxRequest(event) {
     event.preventDefault();
     const robloxName = $("#roblox-username").value.trim().replace(/^@/, "");
-    if (!robloxName) return;
+    if (!robloxName || !currentUser) return;
+    const button = $("#roblox-form button[type=submit]");
+    button.disabled = true;
+    button.textContent = "Checking Roblox profile…";
     try {
       await db.collection("users").doc(currentUser.uid).update({
         robloxUsername: robloxName,
-        robloxVerificationStatus: "pending",
+        robloxVerificationStatus: "checking",
         updatedAt: serverTime()
       });
       profile.robloxUsername = robloxName;
-      profile.robloxVerificationStatus = "pending";
-      await renderRobloxStep();
+      profile.robloxVerificationStatus = "checking";
+      const idToken = await currentUser.getIdToken(true);
+      const response = await fetch(ROBLOX_VERIFY_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+        body: JSON.stringify({ robloxUsername: robloxName, verificationCode: profile.robloxVerificationCode })
+      });
+      const result = await response.json().catch(function () { return {}; });
+      if (!response.ok || !result.verified) {
+        throw new Error(result.message || "Roblox profile could not be verified. Make sure the code is visible in your public About/description.");
+      }
+      profile.robloxVerified = true;
+      profile.robloxUserId = String(result.robloxUserId);
+      profile.robloxVerificationStatus = "verified";
+      await loadCurrentProfile();
+      await renderAccount();
       const note = document.createElement("div");
-      note.className = "modal-status pending";
-      note.textContent = "Request saved. The captain must inspect the Roblox profile before approving it.";
+      note.className = "modal-status success";
+      note.textContent = "Roblox profile verified automatically. Chat and trades are unlocked!";
       authContent.appendChild(note);
     } catch (error) {
+      try {
+        await db.collection("users").doc(currentUser.uid).update({
+          robloxVerificationStatus: "pending",
+          updatedAt: serverTime()
+        });
+        profile.robloxVerificationStatus = "pending";
+      } catch (_) {}
       await renderRobloxStep();
       const note = document.createElement("div");
       note.className = "modal-error";
-      note.textContent = "Could not save request: " + error.message;
+      note.textContent = error.message || "Automatic verification is not configured yet.";
       authContent.appendChild(note);
     }
   }
