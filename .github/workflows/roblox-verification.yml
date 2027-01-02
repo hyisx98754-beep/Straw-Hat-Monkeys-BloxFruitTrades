@@ -1,6 +1,11 @@
 name: Roblox automatic verification
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/roblox-verification-bot.js"
+      - ".github/workflows/roblox-verification.yml"
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
