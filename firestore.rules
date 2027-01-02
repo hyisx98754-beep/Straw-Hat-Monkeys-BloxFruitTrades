@@ -17,7 +17,11 @@ service cloud.firestore {
       return signedIn() && hasProfile(uid) && profile(uid).robloxVerified == true;
     }
     function isCaptain() {
-      return signedIn() && request.auth.uid == "SET_CAPTAIN_FIREBASE_UID_AFTER_OWNER_REGISTRATION";
+      return signedIn()
+        && hasProfile(request.auth.uid)
+        && profile(request.auth.uid).captain == true
+        && profile(request.auth.uid).robloxVerified == true
+        && profile(request.auth.uid).robloxUserId == "4682455173";
     }
     match /usernameClaims/{username} {
       allow get: if signedIn();
