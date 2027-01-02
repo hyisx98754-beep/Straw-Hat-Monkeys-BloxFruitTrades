@@ -141,8 +141,8 @@
     const status = profile.robloxVerified === true
       ? '<div class="modal-status success">Roblox account verified. Chat and trades are unlocked.</div>'
       : profile.robloxVerificationStatus === "pending"
-        ? '<div class="modal-status pending">Your Roblox username and verification code were submitted. The captain must check the profile in Roblox before approving it.</div>'
-        : '<div class="modal-status">Add the code below to your Roblox About/description, then submit your exact Roblox username for captain review.</div>';
+        ? '<div class="modal-status pending">Your request is queued for automatic verification by the GitHub bot.</div>'
+        : '<div class="modal-status">Add the code below to your public Roblox About/description, then submit your exact Roblox username. The GitHub bot checks it automatically.</div>';
     authContent.innerHTML =
       '<div class="modal-kicker">Step 2 of 2</div><h2 id="account-modal-title">Connect Roblox</h2>' +
       '<p class="modal-intro">Your Roblox password is never requested. This code is only a temporary proof that you control the profile.</p>' +
@@ -154,7 +154,7 @@
       '<button class="primary" type="submit">' + (profile.robloxVerificationStatus === "pending" ? "Update verification request" : "I added the code — submit") + '</button></form>' +
       status +
       '<a class="text-action" href="https://www.roblox.com/my/account#!/info" target="_blank" rel="noopener">Open Roblox profile settings ↗</a>' +
-      (profile.robloxVerified ? '' : '<div class="modal-note">Roblox currently restricts public access to profile descriptions for visitors who are not signed in. Never share your Roblox password or .ROBLOSECURITY cookie. The captain must review the profile in Roblox before approval.</div>') +
+      (profile.robloxVerified ? '' : '<div class="modal-note">The GitHub bot checks the public Roblox profile description every few minutes. Never share your Roblox password or .ROBLOSECURITY cookie.</div>') +
       '<button id="account-back" class="text-action" type="button">Back to account</button>';
     $("#copy-code").addEventListener("click", function () {
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code);
@@ -163,16 +163,10 @@
     $("#roblox-form").addEventListener("submit", submitRobloxRequest);
     $("#account-back").addEventListener("click", renderAccount);
   }
-  // Set this to the deployed Cloudflare Worker URL (ending in /verify).
-  const ROBLOX_VERIFY_ENDPOINT = "https://SET-YOUR-WORKER-URL.workers.dev/verify";
-
   async function submitRobloxRequest(event) {
     event.preventDefault();
     const robloxName = $("#roblox-username").value.trim().replace(/^@/, "");
     if (!robloxName || !currentUser) return;
-    const button = $("#roblox-form button[type=submit]");
-    button.disabled = true;
-    button.textContent = "Checking Roblox profile…";
     try {
       await db.collection("users").doc(currentUser.uid).update({
         robloxUsername: robloxName,
@@ -181,37 +175,16 @@
       });
       profile.robloxUsername = robloxName;
       profile.robloxVerificationStatus = "pending";
-      const idToken = await currentUser.getIdToken(true);
-      const response = await fetch(ROBLOX_VERIFY_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
-        body: JSON.stringify({ robloxUsername: robloxName, verificationCode: profile.robloxVerificationCode })
-      });
-      const result = await response.json().catch(function () { return {}; });
-      if (!response.ok || !result.verified) {
-        throw new Error(result.message || "Roblox profile could not be verified. Make sure the code is visible in your public About/description.");
-      }
-      profile.robloxVerified = true;
-      profile.robloxUserId = String(result.robloxUserId);
-      profile.robloxVerificationStatus = "verified";
-      await loadCurrentProfile();
-      await renderAccount();
+      await renderRobloxStep();
       const note = document.createElement("div");
-      note.className = "modal-status success";
-      note.textContent = "Roblox profile verified automatically. Chat and trades are unlocked!";
+      note.className = "modal-status pending";
+      note.textContent = "Request queued. The GitHub verification bot checks public Roblox profiles automatically, usually within a few minutes.";
       authContent.appendChild(note);
     } catch (error) {
-      try {
-        await db.collection("users").doc(currentUser.uid).update({
-          robloxVerificationStatus: "pending",
-          updatedAt: serverTime()
-        });
-        profile.robloxVerificationStatus = "pending";
-      } catch (_) {}
       await renderRobloxStep();
       const note = document.createElement("div");
       note.className = "modal-error";
-      note.textContent = error.message || "Automatic verification is not configured yet.";
+      note.textContent = "Could not queue request: " + error.message;
       authContent.appendChild(note);
     }
   }
@@ -313,7 +286,7 @@
       '<div class="modal-status ' + (profile.robloxVerified ? "success" : "pending") + '">' +
       (profile.robloxVerified ? "Your account can use chat and trades." : "Chat and trades stay locked until Roblox verification is confirmed.") + '</div>' +
       '<div class="community-form"><button id="continue-roblox" class="primary" type="button">Roblox verification</button>' +
-      (isCaptain() ? '<div class="admin-section"><h3>Captain control panel</h3><p class="modal-intro">Only the captain can verify Roblox requests and add or remove crew members. There are no officer ranks.</p><div id="admin-pending">Loading requests…</div><div id="admin-crew"></div><label>Find website username<input id="admin-search-user" placeholder="Username"></label><button id="admin-search-button" class="secondary" type="button">Search user</button><div id="admin-search-result"></div></div>' : '') +
+      (isCaptain() ? '<div class="admin-section"><h3>Captain control panel</h3><p class="modal-intro">The GitHub bot verifies Roblox profiles automatically. Only the captain can add or remove crew members. There are no officer ranks.</p><div id="admin-pending">Loading requests…</div><div id="admin-crew"></div><label>Find website username<input id="admin-search-user" placeholder="Username"></label><button id="admin-search-button" class="secondary" type="button">Search user</button><div id="admin-search-result"></div></div>' : '') +
       '<button id="sign-out" class="secondary" type="button">Sign out</button></div>';
     $("#continue-roblox").addEventListener("click", renderRobloxStep);
     $("#copy-firebase-uid").addEventListener("click", function () {
