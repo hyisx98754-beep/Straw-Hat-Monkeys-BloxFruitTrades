@@ -45,7 +45,20 @@ async function main() {
       if (!profileResponse.ok) throw new Error("Roblox profile HTTP " + profileResponse.status);
       const profile = await profileResponse.json();
       const description = String(profile.description || "");
-      if (!description.toUpperCase().includes(code)) {
+      const codeFound = description.toUpperCase().includes(code);
+      console.log("Roblox profile diagnostic:", JSON.stringify({
+        requestedUsername: username,
+        returnedId: String(match.id),
+        returnedUsername: profile.name || match.name || null,
+        displayName: profile.displayName || null,
+        descriptionLength: description.length,
+        verificationCodeFound: codeFound
+      }));
+      if (username.toLowerCase() === "bloxjdyt" && String(match.id) !== "4682455173") {
+        console.log("Captain profile ID mismatch; request left pending.");
+        continue;
+      }
+      if (!codeFound) {
         console.log("Verification code not found in public description:", username);
         continue;
       }
